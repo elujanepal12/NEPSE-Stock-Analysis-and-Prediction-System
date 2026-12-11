@@ -1,6 +1,6 @@
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -24,6 +24,8 @@ models = {
     "Linear Regression": lambda: make_pipeline(StandardScaler(), LinearRegression()),
     "Random Forest": lambda: RandomForestRegressor(
         n_estimators=200, max_depth=6, min_samples_leaf=20, random_state=42, n_jobs=-1),
+    "Gradient Boosting": lambda: GradientBoostingRegressor(
+        n_estimators=150, max_depth=3, learning_rate=0.05, subsample=0.8, random_state=42),
     "XGBoost": lambda: XGBRegressor(
         n_estimators=200, max_depth=3, learning_rate=0.05, subsample=0.8, random_state=42),
 }
@@ -35,7 +37,7 @@ for train_dates, test_dates in date_walk_forward(data["date"], initial_days=60, 
     y = te[TARGET].values
     base = {"y": y, "dir": te["y_next_dir"].values}
 
-    # Baselines: naive forecast (previous close => return 0); direction = repeat last move
+    # Baseline: naive forecast (previous close => return 0); direction = repeat last move
     preds = {"Naive (return=0)": np.zeros(len(te))}
     for name, make in models.items():
         m = make().fit(tr[FEATURES], tr[TARGET])
@@ -59,5 +61,8 @@ summary = res.groupby("model").agg(
 )
 print("\nNext-session return, pooled walk-forward results:")
 print(summary.round(5).sort_values("MAE"))
-print("\nShare of 'up' days in the test rows (always-up baseline):",
-      round(float((data["y_next_dir"]).mean()), 3))
+
+# Share of 'up' sessions in the test rows only (zero-return days count as not-up)
+test_rows = data[data.date.isin(np.concatenate(
+    [t for _, t in date_walk_forward(data["date"], initial_days=60, test_days=10, gap=1)]))]
+print("\nShare of 'up' sessions in test rows:", round(float(test_rows["y_next_dir"].mean()), 3))

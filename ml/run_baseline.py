@@ -66,3 +66,7 @@ print(summary.round(5).sort_values("MAE"))
 test_rows = data[data.date.isin(np.concatenate(
     [t for _, t in date_walk_forward(data["date"], initial_days=60, test_days=10, gap=1)]))]
 print("\nShare of 'up' sessions in test rows:", round(float(test_rows["y_next_dir"].mean()), 3))
+print("Share of zero-return sessions in test rows:", round(float((test_rows["y_next_ret"] == 0).mean()), 3))
+from pathlib import Path
+Path("results").mkdir(exist_ok=True)
+summary.round(6).to_csv("results/next_return_summary.csv")

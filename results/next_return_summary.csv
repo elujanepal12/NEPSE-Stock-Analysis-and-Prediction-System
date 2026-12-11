@@ -1,0 +1,6 @@
+model,MAE,RMSE,directional_accuracy,n_test
+Gradient Boosting,0.014005,0.021508,0.477619,2100
+Linear Regression,0.013782,0.021042,0.467619,2100
+Naive (return=0),0.012855,0.020176,0.509524,2100
+Random Forest,0.013792,0.021115,0.443333,2100
+XGBoost,0.014139,0.021747,0.495714,2100

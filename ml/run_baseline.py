@@ -1,0 +1,63 @@
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from xgboost import XGBRegressor
+
+from ml.features.build import build_dataset, FEATURES
+from ml.evaluation.walk_forward import date_walk_forward
+
+TARGET = "y_next_ret"
+
+df = pd.read_csv("data/clean_prices.csv", parse_dates=["date"])
+
+# Pick the 30 most liquid symbols that have (almost) the full history
+stats = df.groupby("symbol").agg(rows=("close", "size"), trades=("total_trades", "median"))
+symbols = stats[stats.rows >= 150].sort_values("trades", ascending=False).head(30).index
+data = build_dataset(df, symbols).dropna(subset=[TARGET])
+print(f"{len(symbols)} symbols, {len(data)} usable rows, "
+      f"{data.date.nunique()} dates ({data.date.min().date()} to {data.date.max().date()})")
+
+models = {
+    "Linear Regression": lambda: make_pipeline(StandardScaler(), LinearRegression()),
+    "Random Forest": lambda: RandomForestRegressor(
+        n_estimators=200, max_depth=6, min_samples_leaf=20, random_state=42, n_jobs=-1),
+    "XGBoost": lambda: XGBRegressor(
+        n_estimators=200, max_depth=3, learning_rate=0.05, subsample=0.8, random_state=42),
+}
+
+records = []
+for train_dates, test_dates in date_walk_forward(data["date"], initial_days=60, test_days=10, gap=1):
+    tr = data[data.date.isin(train_dates)]
+    te = data[data.date.isin(test_dates)]
+    y = te[TARGET].values
+    base = {"y": y, "dir": te["y_next_dir"].values}
+
+    # Baselines: naive forecast (previous close => return 0); direction = repeat last move
+    preds = {"Naive (return=0)": np.zeros(len(te))}
+    for name, make in models.items():
+        m = make().fit(tr[FEATURES], tr[TARGET])
+        preds[name] = m.predict(te[FEATURES])
+
+    for name, p in preds.items():
+        if name == "Naive (return=0)":
+            dir_hat = (te["ret_1"].values > 0).astype(int)   # persistence of last direction
+        else:
+            dir_hat = (p > 0).astype(int)
+        records.append(pd.DataFrame({
+            "model": name, "abs_err": np.abs(y - p), "sq_err": (y - p) ** 2,
+            "dir_ok": (dir_hat == base["dir"]).astype(int)}))
+
+res = pd.concat(records)
+summary = res.groupby("model").agg(
+    MAE=("abs_err", "mean"),
+    RMSE=("sq_err", lambda s: np.sqrt(s.mean())),
+    directional_accuracy=("dir_ok", "mean"),
+    n_test=("abs_err", "size"),
+)
+print("\nNext-session return, pooled walk-forward results:")
+print(summary.round(5).sort_values("MAE"))
+print("\nShare of 'up' days in the test rows (always-up baseline):",
+      round(float((data["y_next_dir"]).mean()), 3))

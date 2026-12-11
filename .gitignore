@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+data/clean_prices.csv
+data/rejected_rows.csv
+results/

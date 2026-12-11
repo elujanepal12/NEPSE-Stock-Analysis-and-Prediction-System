@@ -1,0 +1,42 @@
+
+=== 5-session trend ===
+                           accuracy  macro_F1  n_test
+model                                                
+XGBoost                       0.338     0.328    1800
+Random Forest                 0.323     0.324    1800
+Gradient Boosting             0.331     0.319    1800
+Logistic Regression           0.297     0.294    1800
+Majority class (baseline)     0.363     0.178    1800
+Confusion matrix for XGBoost (rows = actual, cols = predicted; down/sideways/up):
+[[114 263 360]
+ [127 311 216]
+ [ 93 133 183]]
+Actual class shares in test rows: {'down': 0.409, 'sideways': 0.363, 'up': 0.227}
+
+=== 10-session trend ===
+                           accuracy  macro_F1  n_test
+model                                                
+Gradient Boosting             0.311     0.298    1500
+XGBoost                       0.307     0.293    1500
+Random Forest                 0.297     0.287    1500
+Logistic Regression           0.275     0.249    1500
+Majority class (baseline)     0.345     0.171    1500
+Confusion matrix for Gradient Boosting (rows = actual, cols = predicted; down/sideways/up):
+[[ 60 245 347]
+ [ 60 198 260]
+ [ 55  66 209]]
+Actual class shares in test rows: {'down': 0.435, 'sideways': 0.345, 'up': 0.22}
+
+=== 15-session trend ===
+                           accuracy  macro_F1  n_test
+model                                                
+XGBoost                       0.328     0.318    1200
+Gradient Boosting             0.323     0.312    1200
+Random Forest                 0.328     0.290    1200
+Logistic Regression           0.268     0.239    1200
+Majority class (baseline)     0.284     0.148    1200
+Confusion matrix for XGBoost (rows = actual, cols = predicted; down/sideways/up):
+[[ 68 202 316]
+ [ 47 125 169]
+ [ 13  59 201]]
+Actual class shares in test rows: {'down': 0.488, 'sideways': 0.284, 'up': 0.228}

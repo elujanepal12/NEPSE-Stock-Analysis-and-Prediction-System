@@ -1,0 +1,6 @@
+model,accuracy,macro_F1,n_test
+Gradient Boosting,0.3113,0.2985,1500
+XGBoost,0.3073,0.2934,1500
+Random Forest,0.2973,0.2868,1500
+Logistic Regression,0.2753,0.2491,1500
+Majority class (baseline),0.3453,0.1711,1500

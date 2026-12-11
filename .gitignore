@@ -224,3 +224,4 @@ __marimo__/
 data/clean_prices.csv
 data/rejected_rows.csv
 results/
+data/raw/

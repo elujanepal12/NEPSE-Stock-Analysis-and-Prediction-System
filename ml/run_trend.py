@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
@@ -27,9 +29,10 @@ models = {
     "Gradient Boosting": lambda: GradientBoostingClassifier(
         n_estimators=150, max_depth=3, learning_rate=0.05, subsample=0.8, random_state=42),
     "XGBoost": lambda: XGBClassifier(
-        n_estimators=200, max_depth=3, learning_rate=0.05,
-        subsample=0.8, random_state=42),
+        n_estimators=200, max_depth=3, learning_rate=0.05, subsample=0.8, random_state=42),
 }
+
+Path("results").mkdir(exist_ok=True)
 
 for h in HORIZONS:
     target = f"y_trend_{h}"
@@ -68,6 +71,7 @@ for h in HORIZONS:
     table = pd.DataFrame(rows).set_index("model").sort_values("macro_F1", ascending=False)
     print(f"\n=== {h}-session trend ===")
     print(table.round(3))
+    table.round(4).to_csv(f"results/trend_{h}_summary.csv")
 
     best = table.index[0]
     yt, yp = store[best]
@@ -75,5 +79,5 @@ for h in HORIZONS:
     print(f"Confusion matrix for {best} (rows = actual, cols = predicted; down/sideways/up):")
     print(cm)
     print("Actual class shares in test rows:",
-          (pd.Series(yt).value_counts(normalize=True).sort_index().round(3)
-           .rename(LABELS).to_dict()))
+          pd.Series(yt).value_counts(normalize=True).sort_index().round(3)
+          .rename(LABELS).to_dict())

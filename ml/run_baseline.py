@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
@@ -13,7 +15,7 @@ TARGET = "y_next_ret"
 
 df = pd.read_csv("data/clean_prices.csv", parse_dates=["date"])
 
-# Pick the 30 most liquid symbols that have (almost) the full history
+# 30 most liquid symbols with (almost) the full history
 stats = df.groupby("symbol").agg(rows=("close", "size"), trades=("total_trades", "median"))
 symbols = stats[stats.rows >= 150].sort_values("trades", ascending=False).head(30).index
 data = build_dataset(df, symbols).dropna(subset=[TARGET])
@@ -30,12 +32,15 @@ models = {
         n_estimators=200, max_depth=3, learning_rate=0.05, subsample=0.8, random_state=42),
 }
 
+folds = list(date_walk_forward(data["date"], initial_days=60, test_days=10, gap=1))
 records = []
-for train_dates, test_dates in date_walk_forward(data["date"], initial_days=60, test_days=10, gap=1):
+majority_dir_hits = []
+
+for train_dates, test_dates in folds:
     tr = data[data.date.isin(train_dates)]
     te = data[data.date.isin(test_dates)]
     y = te[TARGET].values
-    base = {"y": y, "dir": te["y_next_dir"].values}
+    y_dir = te["y_next_dir"].values
 
     # Baseline: naive forecast (previous close => return 0); direction = repeat last move
     preds = {"Naive (return=0)": np.zeros(len(te))}
@@ -45,12 +50,16 @@ for train_dates, test_dates in date_walk_forward(data["date"], initial_days=60, 
 
     for name, p in preds.items():
         if name == "Naive (return=0)":
-            dir_hat = (te["ret_1"].values > 0).astype(int)   # persistence of last direction
+            dir_hat = (te["ret_1"].values > 0).astype(int)
         else:
             dir_hat = (p > 0).astype(int)
         records.append(pd.DataFrame({
             "model": name, "abs_err": np.abs(y - p), "sq_err": (y - p) ** 2,
-            "dir_ok": (dir_hat == base["dir"]).astype(int)}))
+            "dir_ok": (dir_hat == y_dir).astype(int)}))
+
+    # Baseline: majority direction in the training window
+    majority_dir = int(tr["y_next_dir"].mean() > 0.5)
+    majority_dir_hits.append((y_dir == majority_dir).astype(int))
 
 res = pd.concat(records)
 summary = res.groupby("model").agg(
@@ -59,14 +68,17 @@ summary = res.groupby("model").agg(
     directional_accuracy=("dir_ok", "mean"),
     n_test=("abs_err", "size"),
 )
-print("\nNext-session return, pooled walk-forward results:")
-print(summary.round(5).sort_values("MAE"))
+hits = np.concatenate(majority_dir_hits)
+summary.loc["Majority direction (train window)"] = [np.nan, np.nan, hits.mean(), len(hits)]
+summary = summary.sort_values("MAE")
 
-# Share of 'up' sessions in the test rows only (zero-return days count as not-up)
-test_rows = data[data.date.isin(np.concatenate(
-    [t for _, t in date_walk_forward(data["date"], initial_days=60, test_days=10, gap=1)]))]
+print("\nNext-session return, pooled walk-forward results:")
+print(summary.round(5))
+
+test_rows = data[data.date.isin(np.concatenate([t for _, t in folds]))]
 print("\nShare of 'up' sessions in test rows:", round(float(test_rows["y_next_dir"].mean()), 3))
-print("Share of zero-return sessions in test rows:", round(float((test_rows["y_next_ret"] == 0).mean()), 3))
-from pathlib import Path
+print("Share of zero-return sessions in test rows:",
+      round(float((test_rows[TARGET] == 0).mean()), 3))
+
 Path("results").mkdir(exist_ok=True)
 summary.round(6).to_csv("results/next_return_summary.csv")

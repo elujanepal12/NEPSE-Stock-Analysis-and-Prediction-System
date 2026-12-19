@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit " ~ company.symbol if company else "Add company" }}{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('admin.dashboard') }}">Administration</a> /
+  <a href="{{ url_for('admin.companies') }}">Companies</a> / {{ "Edit" if company else "Add" }}
+</nav>
+<h1>{{ "Edit " ~ company.symbol if company else "Add company" }}</h1>
+
+<form method="post" class="form-narrow" style="margin-top:20px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="field">
+    <label for="symbol">Symbol</label>
+    {% if company %}
+      <input id="symbol" type="text" value="{{ company.symbol }}" disabled>
+      <div class="hint">The symbol cannot be changed.</div>
+    {% else %}
+      <input id="symbol" name="symbol" type="text" maxlength="30" value="{{ values.get('symbol', '') }}" required>
+      <div class="hint">Letters and digits only. Stored in capitals.</div>
+    {% endif %}
+  </div>
+  <div class="field">
+    <label for="company_name">Company name</label>
+    <input id="company_name" name="company_name" type="text" maxlength="150" value="{{ values.get('company_name', '') }}" required>
+  </div>
+  <div class="field">
+    <label for="sector">Sector</label>
+    <input id="sector" name="sector" type="text" maxlength="100" value="{{ values.get('sector', '') }}">
+  </div>
+  <div class="actions">
+    <button class="btn" type="submit">Save</button>
+    <a href="{{ url_for('admin.companies') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

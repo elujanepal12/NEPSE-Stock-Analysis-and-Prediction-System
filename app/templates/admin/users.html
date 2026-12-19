@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('admin.dashboard') }}">Administration</a> / Users</nav>
+<h1>Users</h1>
+<p class="lede">Suspended users cannot log in. Administrator accounts are protected.</p>
+
+<form class="search" method="get" role="search">
+  <input name="q" type="search" value="{{ q }}" placeholder="Search by name or email" aria-label="Search by name or email">
+  <button class="btn" type="submit">Search</button>
+</form>
+
+{% if users %}
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Joined</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td class="model">{{ u.name }}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ u.role }}</td>
+        <td>{% if u.is_active %}Active{% else %}<span class="down">Suspended</span>{% endif %}</td>
+        <td class="mono">{{ u.created_at.strftime("%Y-%m-%d") if u.created_at else "—" }}</td>
+        <td>
+          {% if u.role == "administrator" or u.user_id == current_user.user_id %}
+            <span class="muted">&mdash;</span>
+          {% else %}
+          <div class="actions">
+            <form class="inline-form" method="post" action="{{ url_for('admin.toggle_user', user_id=u.user_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn secondary small" type="submit">{{ "Suspend" if u.is_active else "Reactivate" }}</button>
+            </form>
+            <form class="inline-form" method="post" action="{{ url_for('admin.delete_user', user_id=u.user_id) }}"
+                  onsubmit="return confirm('Delete this account together with its watchlists and portfolios?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn danger small" type="submit">Delete</button>
+            </form>
+          </div>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="count">No users match your search.</p>
+{% endif %}
+{% endblock %}

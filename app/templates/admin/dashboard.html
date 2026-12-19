@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+<h1>Administration</h1>
+<p class="lede">Manage users, companies, data uploads and model training.</p>
+
+<div class="stats five">
+  <div class="stat"><div class="k">Users</div><div class="v">{{ stats.users }}</div></div>
+  <div class="stat"><div class="k">Companies</div><div class="v">{{ stats.companies }}</div></div>
+  <div class="stat"><div class="k">Price rows</div><div class="v">{{ "{:,}".format(stats.price_rows) }}</div></div>
+  <div class="stat"><div class="k">Latest date</div><div class="v">{{ stats.latest_date or "—" }}</div></div>
+  <div class="stat"><div class="k">Predictions</div><div class="v">{{ "{:,}".format(stats.predictions) }}</div></div>
+</div>
+
+<p class="admin-links">
+  <a href="{{ url_for('admin.users') }}">Users</a>
+  <a href="{{ url_for('admin.companies') }}">Companies</a>
+  <a href="{{ url_for('admin.upload') }}">Upload price data</a>
+</p>
+
+<h2 class="section-label">Model training</h2>
+<p class="note">Retraining exports the stored prices, re-runs the walk-forward evaluations, then refreshes the stored metrics and predictions. It runs in the background and takes a few minutes. Evaluation results are replaced by the new run.</p>
+<form method="post" action="{{ url_for('admin.start_training') }}" style="margin:14px 0 18px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button class="btn" type="submit" {% if running %}disabled{% endif %}>
+    {% if running %}A job is running&hellip;{% else %}Retrain models and refresh predictions{% endif %}
+  </button>
+</form>
+
+{% if jobs %}
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th scope="col">Job</th><th scope="col">Started</th><th scope="col">Finished</th><th scope="col">Status</th><th scope="col">Message</th></tr></thead>
+    <tbody>
+    {% for j in jobs %}
+      <tr>
+        <td class="mono">#{{ j.job_id }}</td>
+        <td class="mono">{{ j.started_at.strftime("%Y-%m-%d %H:%M") if j.started_at else "—" }}</td>
+        <td class="mono">{{ j.finished_at.strftime("%Y-%m-%d %H:%M") if j.finished_at else "—" }}</td>
+        <td><span class="status {{ j.status }}">{{ j.status }}</span></td>
+        <td>{{ j.message or "—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="note">No training jobs have run yet.</p>
+{% endif %}
+
+<h2 class="section-label">Data collection log</h2>
+{% if logs %}
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th scope="col">When</th><th scope="col">Source</th><th scope="col">Status</th><th scope="col" class="num">Rows added</th><th scope="col">Error</th></tr></thead>
+    <tbody>
+    {% for r in logs %}
+      <tr>
+        <td class="mono">{{ r.collection_date.strftime("%Y-%m-%d %H:%M") if r.collection_date else "—" }}</td>
+        <td>{{ r.source }}</td>
+        <td><span class="status {{ r.status }}">{{ r.status }}</span></td>
+        <td class="num">{{ "{:,}".format(r.records_collected or 0) }}</td>
+        <td>{{ r.error_message or "—" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="note">No uploads recorded yet.</p>
+{% endif %}
+{% endblock %}

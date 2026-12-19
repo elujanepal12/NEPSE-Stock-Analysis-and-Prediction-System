@@ -133,3 +133,12 @@ class DataCollectionRecord(db.Model):
     status = db.Column(db.String(30))                       # 'success' or 'failed'
     records_collected = db.Column(db.Integer)
     error_message = db.Column(db.Text)
+
+class TrainingJob(db.Model):
+    __tablename__ = "training_jobs"
+    job_id = db.Column(db.Integer, primary_key=True)
+    started_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+    finished_at = db.Column(db.DateTime(timezone=True))
+    status = db.Column(db.String(20), nullable=False, default="running")   # running, success, failed
+    message = db.Column(db.Text)
+    started_by = db.Column(db.Integer, db.ForeignKey("users.user_id"))

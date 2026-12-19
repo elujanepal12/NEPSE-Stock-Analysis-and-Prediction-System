@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Manage companies{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('admin.dashboard') }}">Administration</a> / Companies</nav>
+<h1>Companies</h1>
+<p class="lede">Deactivated companies are hidden from the public company list. Their stored prices are kept.</p>
+
+<div class="toolbar" style="margin-bottom:14px">
+  <form class="search" method="get" role="search" style="margin:0">
+    <input name="q" type="search" value="{{ q }}" placeholder="Search by symbol or name" aria-label="Search by symbol or name">
+    <button class="btn" type="submit">Search</button>
+  </form>
+  <a class="btn" href="{{ url_for('admin.new_company') }}">Add company</a>
+</div>
+
+{% if pagination.items %}
+  <p class="count">{{ pagination.total }} companies &middot; showing {{ pagination.first }}&ndash;{{ pagination.last }}</p>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">Symbol</th><th scope="col">Name</th><th scope="col">Sector</th><th scope="col" class="num">Sessions</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+      <tbody>
+      {% for c in pagination.items %}
+        <tr>
+          <td class="mono"><strong>{{ c.symbol }}</strong></td>
+          <td>{{ c.company_name }}</td>
+          <td>{{ c.sector or "—" }}</td>
+          <td class="num">{{ counts.get(c.company_id, 0) }}</td>
+          <td>{% if c.is_active %}Active{% else %}<span class="down">Inactive</span>{% endif %}</td>
+          <td>
+            <div class="actions">
+              <a class="btn secondary small" href="{{ url_for('admin.edit_company', company_id=c.company_id) }}">Edit</a>
+              <form class="inline-form" method="post" action="{{ url_for('admin.toggle_company', company_id=c.company_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn secondary small" type="submit">{{ "Deactivate" if c.is_active else "Activate" }}</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination.pages > 1 %}
+  <nav class="pager" aria-label="Pages">
+    {% if pagination.has_prev %}<a href="{{ url_for('admin.companies', q=q, page=pagination.prev_num) }}">Previous</a>
+    {% else %}<span class="page disabled">Previous</span>{% endif %}
+    {% for n in pagination.iter_pages(left_edge=1, left_current=1, right_current=2, right_edge=1) %}
+      {% if n %}
+        {% if n == pagination.page %}<span class="page current" aria-current="page">{{ n }}</span>
+        {% else %}<a href="{{ url_for('admin.companies', q=q, page=n) }}">{{ n }}</a>{% endif %}
+      {% else %}<span class="gap">&hellip;</span>{% endif %}
+    {% endfor %}
+    {% if pagination.has_next %}<a href="{{ url_for('admin.companies', q=q, page=pagination.next_num) }}">Next</a>
+    {% else %}<span class="page disabled">Next</span>{% endif %}
+  </nav>
+  {% endif %}
+{% else %}
+  <p class="count">No companies match your search.</p>
+{% endif %}
+{% endblock %}

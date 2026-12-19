@@ -23,6 +23,10 @@
            {% if ep.startswith('companies.') or ep == 'predictions.company_predictions' %}aria-current="page"{% endif %}>Companies</a>
         <a href="{{ url_for('predictions.model_comparison') }}"
            {% if ep == 'predictions.model_comparison' %}aria-current="page"{% endif %}>Model comparison</a>
+        {% if current_user.role == 'administrator' %}
+          <a href="{{ url_for('admin.dashboard') }}"
+             {% if ep.startswith('admin.') %}aria-current="page"{% endif %}>Admin</a>
+        {% endif %}
       </nav>
       <div class="account">
         <span>{{ current_user.name }}</span>

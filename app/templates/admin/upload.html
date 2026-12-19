@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Upload price data{% endblock %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('admin.dashboard') }}">Administration</a> / Upload price data</nav>
+<h1>Upload price data</h1>
+<p class="lede">Add historical prices from a CSV or Excel file. Every upload is validated and recorded in the collection log.</p>
+
+<form method="post" enctype="multipart/form-data" class="form-narrow">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="field">
+    <label for="file">File (.csv or .xlsx, up to 25 MB)</label>
+    <input id="file" name="file" type="file" accept=".csv,.xlsx" required>
+  </div>
+  <button class="btn" type="submit">Validate and upload</button>
+</form>
+
+<ul class="rules">
+  <li>Required columns: symbol, date, open, high, low, close, volume. Optional: total_trades.</li>
+  <li>Rows are rejected for a bad date, a missing or negative price or volume, a high below the low, or a duplicate symbol and date.</li>
+  <li>Missing closing prices are never filled in. Records already stored are skipped, never overwritten.</li>
+</ul>
+
+{% if report %}
+  {% if not report.ok %}
+    <p class="notice error" role="alert">{{ report.error }}</p>
+  {% else %}
+    <h2 class="section-label">Validation report &middot; {{ report.filename }}</h2>
+    <div class="stats five">
+      <div class="stat"><div class="k">Rows in file</div><div class="v">{{ "{:,}".format(report.rows_in_file) }}</div></div>
+      <div class="stat"><div class="k">Valid</div><div class="v">{{ "{:,}".format(report.valid) }}</div></div>
+      <div class="stat"><div class="k">Rejected</div><div class="v">{{ "{:,}".format(report.rejected) }}</div></div>
+      <div class="stat"><div class="k">Added</div><div class="v">{{ "{:,}".format(report.inserted) }}</div></div>
+      <div class="stat"><div class="k">Already stored</div><div class="v">{{ "{:,}".format(report.already_stored) }}</div></div>
+    </div>
+    {% if report.date_min %}<p class="note">Dates in valid rows: {{ report.date_min }} to {{ report.date_max }}.</p>{% endif %}
+    {% if report.new_symbols %}
+      <p class="note">{{ report.new_symbols|length }} new companies were created: {{ report.new_symbols[:20]|join(", ") }}{% if report.new_symbols|length > 20 %}, &hellip;{% endif %}. Their names default to the symbol. Edit them under Companies.</p>
+    {% endif %}
+
+    {% if report.reasons %}
+      <h2 class="section-label">Rejected rows by reason</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Reason</th><th scope="col" class="num">Rows</th></tr></thead>
+          <tbody>{% for reason, n in report.reasons.items() %}<tr><td>{{ reason }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    {% endif %}
+
+    {% if report.missing_values %}
+      <h2 class="section-label">Missing values in the file</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Column</th><th scope="col" class="num">Missing</th></tr></thead>
+          <tbody>{% for col, n in report.missing_values.items() %}<tr><td class="mono">{{ col }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <p class="note">Rows with a missing closing price are rejected. Missing open, high, low or volume values are stored as empty.</p>
+    {% endif %}
+
+    {% if report.sample %}
+      <h2 class="section-label">First rejected rows</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Symbol</th><th scope="col">Date</th><th scope="col" class="num">Close</th><th scope="col">Reason</th></tr></thead>
+          <tbody>
+          {% for r in report.sample %}
+            <tr><td class="mono">{{ r.symbol }}</td><td class="mono">{{ r.date }}</td><td class="num">{{ r.close }}</td><td>{{ r.reason }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endif %}
+{% endblock %}

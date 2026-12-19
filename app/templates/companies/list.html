@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Companies{% endblock %}
+{% block content %}
+<h1>NEPSE companies</h1>
+<form method="get" style="display:flex; gap:8px; margin-bottom:16px;">
+  <label for="q" class="muted" style="margin:0; align-self:center;">Search</label>
+  <input id="q" name="q" value="{{ q }}" placeholder="Symbol or name" style="flex:1">
+  <button type="submit">Search</button>
+</form>
+
+{% if pagination.items %}
+<div class="card scroll">
+  <table>
+    <thead><tr><th>Symbol</th><th>Name</th><th>Sector</th></tr></thead>
+    <tbody>
+    {% for c in pagination.items %}
+      <tr>
+        <td><a href="{{ url_for('companies.company_detail', symbol=c.symbol) }}">{{ c.symbol }}</a></td>
+        <td>{{ c.company_name }}</td>
+        <td>{{ c.sector or "-" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="pager">
+  {% if pagination.has_prev %}<a href="{{ url_for('companies.list_companies', q=q, page=pagination.prev_num) }}">&larr; Previous</a>{% endif %}
+  <span class="muted">Page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} companies)</span>
+  {% if pagination.has_next %}<a href="{{ url_for('companies.list_companies', q=q, page=pagination.next_num) }}">Next &rarr;</a>{% endif %}
+</div>
+{% else %}
+<div class="card">No companies match "{{ q }}".</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ company.symbol }}{% endblock %}
+{% block head %}<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('companies.list_companies') }}">&larr; All companies</a></p>
+<h1>{{ company.symbol }} <span class="muted" style="font-size:1rem">{{ company.company_name }}</span></h1>
+
+{% if empty %}
+  <div class="card">No price data is stored for this company yet.</div>
+{% else %}
+  <div class="card">
+    <strong>Latest close:</strong> {{ "%.2f"|format(last_close) }} on {{ last_date }}
+    &middot; <strong>Sessions stored:</strong> {{ sessions }}
+    &middot; <strong>Historical trend:</strong> {{ trend }}
+    <p class="muted" style="margin-bottom:0">Trend rule: up if the close rose more than 3% over 20 sessions and is above its 20-session average; down if it fell more than 3% and is below it; otherwise sideways.</p>
+  </div>
+
+  <p>
+    Range:
+    {% for r in ranges %}
+      {% if r == rng %}<strong>{{ r }}</strong>{% else %}<a href="{{ url_for('companies.company_detail', symbol=company.symbol, range=r) }}">{{ r }}</a>{% endif %}
+      {% if not loop.last %} | {% endif %}
+    {% endfor %}
+  </p>
+
+  <div class="card"><div id="price"></div></div>
+  <div class="card"><h2>RSI (14)</h2><div id="rsi"></div></div>
+  <div class="card"><h2>MACD (12, 26, 9)</h2><div id="macd"></div></div>
+
+  <script>
+    const c = {{ chart|tojson }};
+    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const base = {
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+      font: { color: dark ? "#e6edf3" : "#1f2328" },
+      margin: { t: 20, r: 20, b: 30, l: 55 }, legend: { orientation: "h" }
+    };
+    const cfg = { responsive: true };
+
+    Plotly.newPlot("price", [
+      { type: "candlestick", x: c.dates, open: c.open, high: c.high, low: c.low, close: c.close, name: "Price" },
+      { type: "scatter", mode: "lines", x: c.dates, y: c.sma20, name: "SMA 20", line: { width: 1.5 } },
+      { type: "bar", x: c.dates, y: c.volume, name: "Volume", yaxis: "y2", marker: { color: "#8b949e" } }
+    ], Object.assign({}, base, {
+      height: 520,
+      xaxis: { rangeslider: { visible: false } },
+      yaxis: { domain: [0.28, 1], title: "Price" },
+      yaxis2: { domain: [0, 0.2], title: "Volume" }
+    }), cfg);
+
+    Plotly.newPlot("rsi", [
+      { type: "scatter", mode: "lines", x: c.dates, y: c.rsi14, name: "RSI" }
+    ], Object.assign({}, base, {
+      height: 260, yaxis: { range: [0, 100] },
+      shapes: [30, 70].map(v => ({ type: "line", xref: "paper", x0: 0, x1: 1, y0: v, y1: v,
+                                   line: { dash: "dot", width: 1, color: "#8b949e" } }))
+    }), cfg);
+
+    Plotly.newPlot("macd", [
+      { type: "bar", x: c.dates, y: c.macd_hist, name: "Histogram", marker: { color: "#8b949e" } },
+      { type: "scatter", mode: "lines", x: c.dates, y: c.macd, name: "MACD" },
+      { type: "scatter", mode: "lines", x: c.dates, y: c.macd_signal, name: "Signal" }
+    ], Object.assign({}, base, { height: 260 }), cfg);
+  </script>
+{% endif %}
+{% endblock %}

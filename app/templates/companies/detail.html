@@ -2,66 +2,126 @@
 {% block title %}{{ company.symbol }}{% endblock %}
 {% block head %}<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('companies.list_companies') }}">&larr; All companies</a></p>
-<h1>{{ company.symbol }} <span class="muted" style="font-size:1rem">{{ company.company_name }}</span></h1>
-<p><a href="{{ url_for('predictions.company_predictions', symbol=company.symbol) }}">View stored predictions &rarr;</a></p>
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('companies.list_companies') }}">Companies</a> / {{ company.symbol }}
+</nav>
+<h1><span class="mono">{{ company.symbol }}</span>{% if company.company_name != company.symbol %} &mdash; {{ company.company_name }}{% endif %}</h1>
+<p class="lede">{{ company.sector or "Sector not recorded" }}</p>
 
 {% if empty %}
-  <div class="card">No price data is stored for this company yet.</div>
+  <p class="notice">No price data is stored for this company yet.</p>
+  <p><a href="{{ url_for('predictions.company_predictions', symbol=company.symbol) }}">View predictions</a></p>
 {% else %}
-  <div class="card">
-    <strong>Latest close:</strong> {{ "%.2f"|format(last_close) }} on {{ last_date }}
-    &middot; <strong>Sessions stored:</strong> {{ sessions }}
-    &middot; <strong>Historical trend:</strong> {{ trend }}
-    <p class="muted" style="margin-bottom:0">Trend rule: up if the close rose more than 3% over 20 sessions and is above its 20-session average; down if it fell more than 3% and is below it; otherwise sideways.</p>
+  <div class="stats">
+    <div class="stat"><div class="k">Latest close</div><div class="v">NPR {{ "%.2f"|format(last_close) }}</div></div>
+    <div class="stat"><div class="k">Date</div><div class="v">{{ last_date }}</div></div>
+    <div class="stat"><div class="k">Sessions stored</div><div class="v">{{ "{:,}".format(sessions) }}</div></div>
+    <div class="stat">
+      <div class="k">Historical trend</div>
+      <div class="v" style="font-family: var(--font-sans)">{{ trend|capitalize }}{% if trend != "not enough data" %} <small>(last 20 sessions)</small>{% endif %}</div>
+    </div>
   </div>
 
-  <p>
-    Range:
-    {% for r in ranges %}
-      {% if r == rng %}<strong>{{ r }}</strong>{% else %}<a href="{{ url_for('companies.company_detail', symbol=company.symbol, range=r) }}">{{ r }}</a>{% endif %}
-      {% if not loop.last %} | {% endif %}
-    {% endfor %}
+  <div class="toolbar">
+    <div class="segmented" role="group" aria-label="Date range">
+      {% for r in ranges %}
+        <a href="{{ url_for('companies.company_detail', symbol=company.symbol, range=r) }}"
+           {% if r == rng %}aria-current="true"{% endif %}>{{ "All" if r == "all" else r|upper }}</a>
+      {% endfor %}
+    </div>
+    <a href="{{ url_for('predictions.company_predictions', symbol=company.symbol) }}">View predictions</a>
+  </div>
+
+  <p class="chart-status" id="chart-status" role="status">Loading chart&hellip;</p>
+
+  <h2 class="section-label">Price and volume</h2>
+  <div id="price" class="chart"></div>
+  <p class="legend">
+    <span><i></i>Up session (hollow)</span>
+    <span><i class="fill"></i>Down session (filled)</span>
+    <span>Dotted line: 20-session average</span>
   </p>
 
-  <div class="card"><div id="price"></div></div>
-  <div class="card"><h2>RSI (14)</h2><div id="rsi"></div></div>
-  <div class="card"><h2>MACD (12, 26, 9)</h2><div id="macd"></div></div>
+  <h2 class="section-label">RSI (14)</h2>
+  <div id="rsi" class="chart"></div>
+
+  <h2 class="section-label">MACD (12, 26, 9)</h2>
+  <div id="macd" class="chart"></div>
+  <p class="note">Solid line: MACD &middot; Dashed line: signal &middot; Bars: histogram. Trend rule: up if the close rose more than 3% over 20 sessions and is above its 20-session average; down if it fell more than 3% and is below it; otherwise sideways.</p>
 
   <script>
-    const c = {{ chart|tojson }};
-    const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const base = {
-      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
-      font: { color: dark ? "#e6edf3" : "#1f2328" },
-      margin: { t: 20, r: 20, b: 30, l: 55 }, legend: { orientation: "h" }
-    };
-    const cfg = { responsive: true };
+  (function () {
+    var c = {{ chart|tojson }};
+    var status = document.getElementById("chart-status");
+    if (!c.dates.length) { status.textContent = "No price data for this range."; return; }
+    if (typeof Plotly === "undefined") { status.textContent = "Chart could not be loaded."; return; }
 
-    Plotly.newPlot("price", [
-      { type: "candlestick", x: c.dates, open: c.open, high: c.high, low: c.low, close: c.close, name: "Price" },
-      { type: "scatter", mode: "lines", x: c.dates, y: c.sma20, name: "SMA 20", line: { width: 1.5 } },
-      { type: "bar", x: c.dates, y: c.volume, name: "Volume", yaxis: "y2", marker: { color: "#8b949e" } }
-    ], Object.assign({}, base, {
-      height: 520,
-      xaxis: { rangeslider: { visible: false } },
-      yaxis: { domain: [0.28, 1], title: "Price" },
-      yaxis2: { domain: [0, 0.2], title: "Volume" }
-    }), cfg);
+    try {
+      var css = getComputedStyle(document.documentElement);
+      var v = function (n) { return css.getPropertyValue(n).trim(); };
+      var up = v("--up"), down = v("--down"), upSoft = v("--up-soft"), downSoft = v("--down-soft");
+      var fg = v("--fg"), muted = v("--muted"), rule = v("--rule"), accent = v("--accent");
+      var bg = v("--bg"), band = v("--band");
+      var mono = "IBM Plex Mono, ui-monospace, Menlo, Consolas, monospace";
+      var sans = "IBM Plex Sans, system-ui, sans-serif";
 
-    Plotly.newPlot("rsi", [
-      { type: "scatter", mode: "lines", x: c.dates, y: c.rsi14, name: "RSI" }
-    ], Object.assign({}, base, {
-      height: 260, yaxis: { range: [0, 100] },
-      shapes: [30, 70].map(v => ({ type: "line", xref: "paper", x0: 0, x1: 1, y0: v, y1: v,
-                                   line: { dash: "dot", width: 1, color: "#8b949e" } }))
-    }), cfg);
+      function ax(extra) {
+        return Object.assign({
+          showgrid: true, gridcolor: rule, zeroline: false, showline: false,
+          tickfont: { family: mono, size: 11, color: muted }
+        }, extra || {});
+      }
+      var base = {
+        paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+        font: { family: sans, color: fg },
+        margin: { t: 8, r: 56, b: 30, l: 8 }, showlegend: false, hovermode: "x unified"
+      };
+      var cfg = { responsive: true, displayModeBar: false };
+      var xaxis = ax({ type: "category", nticks: 8, showgrid: false, rangeslider: { visible: false } });
 
-    Plotly.newPlot("macd", [
-      { type: "bar", x: c.dates, y: c.macd_hist, name: "Histogram", marker: { color: "#8b949e" } },
-      { type: "scatter", mode: "lines", x: c.dates, y: c.macd, name: "MACD" },
-      { type: "scatter", mode: "lines", x: c.dates, y: c.macd_signal, name: "Signal" }
-    ], Object.assign({}, base, { height: 260 }), cfg);
+      var volColors = c.close.map(function (cl, i) { return cl >= c.open[i] ? upSoft : downSoft; });
+      Plotly.newPlot("price", [
+        { type: "candlestick", x: c.dates, open: c.open, high: c.high, low: c.low, close: c.close,
+          name: "Price", whiskerwidth: 0.5,
+          increasing: { line: { color: up, width: 1.2 }, fillcolor: bg },
+          decreasing: { line: { color: down, width: 1.2 }, fillcolor: down } },
+        { type: "scatter", mode: "lines", x: c.dates, y: c.sma20, name: "20-session average",
+          line: { color: muted, width: 1.2, dash: "dot" } },
+        { type: "bar", x: c.dates, y: c.volume, name: "Volume", yaxis: "y2",
+          marker: { color: volColors } }
+      ], Object.assign({}, base, {
+        height: 460, xaxis: xaxis,
+        yaxis: ax({ domain: [0.27, 1], side: "right" }),
+        yaxis2: ax({ domain: [0, 0.2], side: "right", showgrid: false })
+      }), cfg);
+
+      Plotly.newPlot("rsi", [
+        { type: "scatter", mode: "lines", x: c.dates, y: c.rsi14, name: "RSI", line: { color: accent, width: 1.5 } }
+      ], Object.assign({}, base, {
+        height: 190, xaxis: ax({ type: "category", nticks: 8, showgrid: false }),
+        yaxis: ax({ range: [0, 100], tickvals: [30, 70], side: "right", showgrid: false }),
+        shapes: [
+          { type: "rect", xref: "paper", x0: 0, x1: 1, y0: 30, y1: 70, fillcolor: band, line: { width: 0 }, layer: "below" },
+          { type: "line", xref: "paper", x0: 0, x1: 1, y0: 30, y1: 30, line: { dash: "dot", width: 1, color: muted } },
+          { type: "line", xref: "paper", x0: 0, x1: 1, y0: 70, y1: 70, line: { dash: "dot", width: 1, color: muted } }
+        ]
+      }), cfg);
+
+      var histColors = c.macd_hist.map(function (h) { return h >= 0 ? upSoft : downSoft; });
+      Plotly.newPlot("macd", [
+        { type: "bar", x: c.dates, y: c.macd_hist, name: "Histogram", marker: { color: histColors } },
+        { type: "scatter", mode: "lines", x: c.dates, y: c.macd, name: "MACD", line: { color: accent, width: 1.5 } },
+        { type: "scatter", mode: "lines", x: c.dates, y: c.macd_signal, name: "Signal", line: { color: muted, width: 1.2, dash: "dash" } }
+      ], Object.assign({}, base, {
+        height: 210, xaxis: ax({ type: "category", nticks: 8, showgrid: false }),
+        yaxis: ax({ side: "right", zeroline: true, zerolinecolor: muted })
+      }), cfg);
+
+      status.hidden = true;
+    } catch (e) {
+      status.textContent = "Chart could not be loaded.";
+    }
+  })();
   </script>
 {% endif %}
 {% endblock %}

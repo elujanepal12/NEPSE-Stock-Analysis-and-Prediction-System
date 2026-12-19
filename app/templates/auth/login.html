@@ -1,16 +1,29 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock %}
+{% block flashes %}{% endblock %}
 {% block content %}
-<div class="card" style="max-width:420px">
+<section class="auth">
   <h1>Log in</h1>
+  <p class="lede">Use your account to view analysis.</p>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+    {% endfor %}
+  {% endwith %}
+
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" value="{{ email }}" required style="width:100%">
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" required style="width:100%">
-    <p><button type="submit">Log in</button></p>
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" value="{{ email }}" autocomplete="email" required>
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn" type="submit">Log in</button>
   </form>
-  <p class="muted">No account? <a href="{{ url_for('auth.register') }}">Register</a></p>
-</div>
+  <p class="aside">No account? <a href="{{ url_for('auth.register') }}">Register</a></p>
+</section>
 {% endblock %}

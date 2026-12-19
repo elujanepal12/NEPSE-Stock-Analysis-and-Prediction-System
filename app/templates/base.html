@@ -3,62 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}NEPSE Stock Analysis{% endblock %}</title>
-  <style>
-    :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --card:#f6f8fa; --line:#d1d9e0; --accent:#0b5cad; --err:#b42318; --ok:#1a7f37; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --card:#151b23; --line:#30363d; --accent:#4493f8; --err:#ff7b72; --ok:#56d364; }
-    }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); line-height:1.5; }
-    header, footer { padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); }
-    footer { border-top:1px solid var(--line); border-bottom:none; color:var(--muted); font-size:.9rem; margin-top:40px; }
-    nav { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
-    nav .spacer { flex:1; }
-    main { max-width:1000px; margin:24px auto; padding:0 16px; }
-    a { color:var(--accent); }
-    input, select, button { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
-    button { cursor:pointer; background:var(--accent); color:#fff; border-color:var(--accent); }
-    button.link { background:none; color:var(--accent); border:none; padding:0; }
-    label { display:block; margin:12px 0 4px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
-    .flash { padding:10px 14px; border-radius:6px; margin-bottom:12px; border:1px solid var(--line); }
-    .flash.error { color:var(--err); } .flash.success { color:var(--ok); }
-    table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); }
-    .scroll { overflow-x:auto; }
-    .muted { color:var(--muted); }
-    .pager { display:flex; gap:12px; align-items:center; margin-top:12px; }
-    .tag { font-size:.8rem; padding:2px 8px; border:1px solid var(--line); border-radius:10px; color:var(--muted); }
-  </style>
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}NEPSE Analysis{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body>
-<header>
-  <nav>
-    <strong>NEPSE Stock Analysis</strong>
+<a class="skip-link" href="#content">Skip to content</a>
+{% set ep = request.endpoint or '' %}
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="{{ url_for('companies.home') }}">NEPSE Analysis</a>
     {% if current_user %}
-      <a href="{{ url_for('companies.list_companies') }}">Companies</a>
-      <a href="{{ url_for('predictions.model_comparison') }}">Model comparison</a>
+      <nav class="nav" aria-label="Main">
+        <a href="{{ url_for('companies.list_companies') }}"
+           {% if ep.startswith('companies.') or ep == 'predictions.company_predictions' %}aria-current="page"{% endif %}>Companies</a>
+        <a href="{{ url_for('predictions.model_comparison') }}"
+           {% if ep == 'predictions.model_comparison' %}aria-current="page"{% endif %}>Model comparison</a>
+      </nav>
+      <div class="account">
+        <span>{{ current_user.name }}</span>
+        <span aria-hidden="true">&middot;</span>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="linklike" type="submit">Log out</button>
+        </form>
+      </div>
     {% endif %}
-    <span class="spacer"></span>
-    {% if current_user %}
-      <span class="muted">{{ current_user.name }}</span>
-      <form method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="link" type="submit">Log out</button>
-      </form>
-    {% else %}
-      <a href="{{ url_for('auth.login') }}">Log in</a>
-      <a href="{{ url_for('auth.register') }}">Register</a>
-    {% endif %}
-  </nav>
+  </div>
 </header>
-<main>
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
-  {% endwith %}
-  {% block content %}{% endblock %}
+
+<main id="content">
+  <div class="wrap">
+    {% block flashes %}
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <p class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+        {% endfor %}
+      {% endwith %}
+    {% endblock %}
+    {% block content %}{% endblock %}
+  </div>
 </main>
-<footer>Based on historical NEPSE data only. Not financial advice, and not a guarantee of future prices.</footer>
+
+<footer class="site-footer">
+  <div class="wrap">Based on historical NEPSE data only. Not financial advice, and not a guarantee of future prices.</div>
+</footer>
 </body>
 </html>

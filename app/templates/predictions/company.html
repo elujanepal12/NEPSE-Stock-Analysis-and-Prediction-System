@@ -1,30 +1,45 @@
 {% extends "base.html" %}
 {% block title %}{{ company.symbol }} predictions{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('companies.company_detail', symbol=company.symbol) }}">&larr; {{ company.symbol }} chart</a></p>
-<h1>{{ company.symbol }} predictions</h1>
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('companies.list_companies') }}">Companies</a> /
+  <a href="{{ url_for('companies.company_detail', symbol=company.symbol) }}">{{ company.symbol }}</a> / Predictions
+</nav>
+<h1><span class="mono">{{ company.symbol }}</span> predictions</h1>
 
 {% if not has_rows %}
-  <div class="card">No stored predictions for this company. Predictions are generated for the 30 most liquid companies with a full price history.</div>
+  <p class="notice">No predictions stored for this company. Predictions are generated for the 30 most liquid companies with a full price history.</p>
 {% else %}
-  <div class="card">
-    <strong>Based on data up to:</strong> {{ as_of }}.
-    These are model outputs from historical prices only. They are not guaranteed and are not financial advice.
-    Compare each model with the baselines on the <a href="{{ url_for('predictions.model_comparison') }}">model comparison page</a> before relying on any prediction.
-  </div>
+  <p class="asof">Data up to <strong>{{ as_of }}</strong></p>
+  <p class="note">Model outputs from historical data. Shown for comparison, not as advice. Not guaranteed. Check each model against the baselines on the <a href="{{ url_for('predictions.model_comparison') }}">model comparison page</a>.</p>
 
-  <h2>Next session</h2>
-  <div class="card scroll">
-    <table>
-      <thead><tr><th>Model</th><th>Type</th><th>Predicted close</th><th>Expected return</th><th>Direction</th></tr></thead>
+  <h2 class="section-label">Next session</h2>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Model</th><th scope="col">Type</th>
+          <th scope="col" class="num">Predicted close (NPR)</th>
+          <th scope="col" class="num">Expected return</th>
+          <th scope="col">Direction</th>
+        </tr>
+      </thead>
       <tbody>
       {% for p, m in next_session %}
         <tr>
-          <td>{{ m.model_name }}</td>
-          <td><span class="tag">{{ m.model_type|replace("_", " ") }}</span></td>
-          <td>{{ "%.2f"|format(p.predicted_price) if p.predicted_price is not none else "-" }}</td>
-          <td>{{ "%.2f"|format(p.predicted_return * 100) ~ "%" if p.predicted_return is not none else "-" }}</td>
-          <td>{% if p.predicted_return is none %}-{% elif p.predicted_return > 0 %}up{% elif p.predicted_return < 0 %}down{% else %}no change{% endif %}</td>
+          <td class="model">{{ m.model_name }}{% if m.model_type == "baseline" %}<span class="tag">Baseline</span>{% endif %}</td>
+          <td>{{ "Baseline" if m.model_type == "baseline" else "Regression" }}</td>
+          <td class="num">{{ "%.2f"|format(p.predicted_price) if p.predicted_price is not none else "—" }}</td>
+          <td class="num">
+            {% if p.predicted_return is none %}—
+            {% elif p.predicted_return == 0 %}0.00%
+            {% else %}{{ ("%+.2f"|format(p.predicted_return * 100))|replace("-", "−") }}%{% endif %}
+          </td>
+          <td>
+            {% if p.predicted_return is none or p.predicted_return == 0 %}<span class="muted">—</span>
+            {% elif p.predicted_return > 0 %}<span class="up">&#9650; Up</span>
+            {% else %}<span class="down">&#9660; Down</span>{% endif %}
+          </td>
         </tr>
       {% endfor %}
       </tbody>
@@ -32,22 +47,22 @@
   </div>
 
   {% for h, items in trends %}
-    <h2>{{ h }}-session trend</h2>
-    <div class="card scroll">
-      <table>
-        <thead><tr><th>Model</th><th>Type</th><th>Predicted trend</th></tr></thead>
+    <h2 class="section-label">Next {{ h }} sessions</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Model</th><th scope="col">Type</th><th scope="col">Predicted trend</th></tr></thead>
         <tbody>
         {% for p, m in items %}
           <tr>
-            <td>{{ m.model_name }}</td>
-            <td><span class="tag">{{ m.model_type|replace("_", " ") }}</span></td>
-            <td>{{ p.predicted_trend or "-" }}</td>
+            <td class="model">{{ m.model_name }}{% if m.model_type == "baseline" %}<span class="tag">Baseline</span>{% endif %}</td>
+            <td>{{ "Baseline" if m.model_type == "baseline" else "Classifier" }}</td>
+            <td>{{ p.predicted_trend|capitalize if p.predicted_trend else "—" }}</td>
           </tr>
         {% endfor %}
         </tbody>
       </table>
     </div>
   {% endfor %}
-  <p class="muted">Horizons count trading sessions, not calendar days.</p>
+  <p class="note">Horizons count trading sessions, not calendar days.</p>
 {% endif %}
 {% endblock %}

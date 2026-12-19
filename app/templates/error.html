@@ -1,8 +1,20 @@
 {% extends "base.html" %}
+{% block title %}{{ message }}{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>{{ code }}</h1>
-  <p>{{ message }}.</p>
-  <p><a href="{{ url_for('companies.list_companies') }}">Back to companies</a></p>
-</div>
+{% set detail = {
+  400: "The request could not be processed. Go back and try again.",
+  403: "Your account does not have permission to open this page.",
+  404: "The page you asked for does not exist or has moved.",
+  500: "An unexpected error occurred. Try again later."
+} %}
+<section class="error-page">
+  <p class="code">{{ code }}</p>
+  <h1>{{ message }}</h1>
+  <p class="lede">{{ detail.get(code, "Something went wrong.") }}</p>
+  {% if current_user %}
+    <p><a href="{{ url_for('companies.list_companies') }}">Back to companies</a></p>
+  {% else %}
+    <p><a href="{{ url_for('auth.login') }}">Back to log in</a></p>
+  {% endif %}
+</section>
 {% endblock %}

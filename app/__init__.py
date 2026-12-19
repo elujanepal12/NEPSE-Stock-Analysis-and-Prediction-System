@@ -22,9 +22,11 @@ def create_app(config=Config):
     from .routes.auth import bp as auth_bp
     from .routes.companies import bp as companies_bp
     from .routes.api import bp as api_bp
+    from .routes.predictions import bp as predictions_bp
     app.register_blueprint(auth_bp)
     app.register_blueprint(companies_bp)
     app.register_blueprint(api_bp, url_prefix="/api")
+    app.register_blueprint(predictions_bp)
 
     # Errors are shown without stack traces
     for code, message in [(400, "Bad request"), (403, "You do not have access to this page"),

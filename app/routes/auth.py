@@ -15,6 +15,7 @@ def register():
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
 
         errors = []
         if not 2 <= len(name) <= 100:
@@ -23,6 +24,8 @@ def register():
             errors.append("Enter a valid email address.")
         if len(password) < 8:
             errors.append("Password must be at least 8 characters.")
+        if password != confirm:
+            errors.append("Passwords do not match.")
         if not errors and User.query.filter_by(email=email).first():
             errors.append("That email is already registered.")
 

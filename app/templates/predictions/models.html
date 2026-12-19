@@ -2,46 +2,42 @@
 {% block title %}Model comparison{% endblock %}
 {% block content %}
 <h1>Model comparison</h1>
-<div class="card">
-  These are measured results from chronological walk-forward validation: each model was trained on earlier dates and tested on later ones, never shuffled.
-  Baselines are shown in the same tables. A model is only useful if it beats them, and lower error is better.
-  Results come from a short history (about eight months of sessions), so small differences should not be over-read.
-  Nothing here is financial advice or a guarantee.
-</div>
+<p class="lede">Held-out test sessions from chronological walk-forward validation. Baselines are tagged and listed with the machine-learning models.</p>
+<p class="note" style="margin-top:-8px">Read each model against the baselines: a model is only useful if it beats them. Lower error is better. Results come from a limited price history, so small differences should not be over-read.</p>
 
 {% if not sections %}
-  <div class="card">No evaluation results are stored yet.</div>
+  <p class="notice">No evaluation results stored.</p>
 {% endif %}
 
 {% for s in sections %}
-  <h2>{{ s.title }} <span class="muted" style="font-size:1rem">{{ s.run }}</span></h2>
-  <div class="card scroll">
-    <table>
+  <h2 class="section-label">Task {{ loop.index }} &middot; {{ s.title }}<span class="run">{{ s.run }}</span></h2>
+  <div class="table-wrap">
+    <table class="table">
       <thead>
         <tr>
-          <th>Model</th><th>Type</th>
+          <th scope="col">Model</th><th scope="col">Type</th>
           {% if s.classification %}
-            <th>Accuracy</th><th>Macro F1</th>
+            <th scope="col" class="num">Accuracy</th><th scope="col" class="num">Macro F1</th>
           {% else %}
-            <th>MAE</th><th>RMSE</th><th>Directional accuracy</th>
+            <th scope="col" class="num">MAE</th><th scope="col" class="num">RMSE</th><th scope="col" class="num">Direction acc.</th>
           {% endif %}
-          <th>Test rows</th>
+          <th scope="col" class="num">Test rows</th>
         </tr>
       </thead>
       <tbody>
       {% for e, m in s.rows %}
         <tr>
-          <td>{{ m.model_name }}</td>
-          <td><span class="tag">{{ m.model_type|replace("_", " ") }}</span></td>
+          <td class="model">{{ m.model_name }}{% if m.model_type == "baseline" %}<span class="tag">Baseline</span>{% endif %}</td>
+          <td>{{ "Baseline" if m.model_type == "baseline" else "ML" }}</td>
           {% if s.classification %}
-            <td>{{ "%.3f"|format(e.accuracy) if e.accuracy is not none else "-" }}</td>
-            <td>{{ "%.3f"|format(e.f1_score) if e.f1_score is not none else "-" }}</td>
+            <td class="num">{{ "%.1f"|format(e.accuracy * 100) ~ "%" if e.accuracy is not none else "—" }}</td>
+            <td class="num">{{ "%.3f"|format(e.f1_score) if e.f1_score is not none else "—" }}</td>
           {% else %}
-            <td>{{ "%.5f"|format(e.mae) if e.mae is not none else "-" }}</td>
-            <td>{{ "%.5f"|format(e.rmse) if e.rmse is not none else "-" }}</td>
-            <td>{{ "%.3f"|format(e.directional_accuracy) if e.directional_accuracy is not none else "-" }}</td>
+            <td class="num">{{ "%.5f"|format(e.mae) if e.mae is not none else "—" }}</td>
+            <td class="num">{{ "%.5f"|format(e.rmse) if e.rmse is not none else "—" }}</td>
+            <td class="num">{{ "%.1f"|format(e.directional_accuracy * 100) ~ "%" if e.directional_accuracy is not none else "—" }}</td>
           {% endif %}
-          <td>{{ e.n_test }}</td>
+          <td class="num">{{ "{:,}".format(e.n_test) if e.n_test is not none else "—" }}</td>
         </tr>
       {% endfor %}
       </tbody>

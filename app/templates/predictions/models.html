@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Model comparison{% endblock %}
+{% block content %}
+<h1>Model comparison</h1>
+<div class="card">
+  These are measured results from chronological walk-forward validation: each model was trained on earlier dates and tested on later ones, never shuffled.
+  Baselines are shown in the same tables. A model is only useful if it beats them, and lower error is better.
+  Results come from a short history (about eight months of sessions), so small differences should not be over-read.
+  Nothing here is financial advice or a guarantee.
+</div>
+
+{% if not sections %}
+  <div class="card">No evaluation results are stored yet.</div>
+{% endif %}
+
+{% for s in sections %}
+  <h2>{{ s.title }} <span class="muted" style="font-size:1rem">{{ s.run }}</span></h2>
+  <div class="card scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th><th>Type</th>
+          {% if s.classification %}
+            <th>Accuracy</th><th>Macro F1</th>
+          {% else %}
+            <th>MAE</th><th>RMSE</th><th>Directional accuracy</th>
+          {% endif %}
+          <th>Test rows</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for e, m in s.rows %}
+        <tr>
+          <td>{{ m.model_name }}</td>
+          <td><span class="tag">{{ m.model_type|replace("_", " ") }}</span></td>
+          {% if s.classification %}
+            <td>{{ "%.3f"|format(e.accuracy) if e.accuracy is not none else "-" }}</td>
+            <td>{{ "%.3f"|format(e.f1_score) if e.f1_score is not none else "-" }}</td>
+          {% else %}
+            <td>{{ "%.5f"|format(e.mae) if e.mae is not none else "-" }}</td>
+            <td>{{ "%.5f"|format(e.rmse) if e.rmse is not none else "-" }}</td>
+            <td>{{ "%.3f"|format(e.directional_accuracy) if e.directional_accuracy is not none else "-" }}</td>
+          {% endif %}
+          <td>{{ e.n_test }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endfor %}
+{% endblock %}

@@ -4,6 +4,7 @@
 {% block content %}
 <p><a href="{{ url_for('companies.list_companies') }}">&larr; All companies</a></p>
 <h1>{{ company.symbol }} <span class="muted" style="font-size:1rem">{{ company.company_name }}</span></h1>
+<p><a href="{{ url_for('predictions.company_predictions', symbol=company.symbol) }}">View stored predictions &rarr;</a></p>
 
 {% if empty %}
   <div class="card">No price data is stored for this company yet.</div>

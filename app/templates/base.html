@@ -28,6 +28,7 @@
     .scroll { overflow-x:auto; }
     .muted { color:var(--muted); }
     .pager { display:flex; gap:12px; align-items:center; margin-top:12px; }
+    .tag { font-size:.8rem; padding:2px 8px; border:1px solid var(--line); border-radius:10px; color:var(--muted); }
   </style>
   {% block head %}{% endblock %}
 </head>
@@ -35,7 +36,10 @@
 <header>
   <nav>
     <strong>NEPSE Stock Analysis</strong>
-    {% if current_user %}<a href="{{ url_for('companies.list_companies') }}">Companies</a>{% endif %}
+    {% if current_user %}
+      <a href="{{ url_for('companies.list_companies') }}">Companies</a>
+      <a href="{{ url_for('predictions.model_comparison') }}">Model comparison</a>
+    {% endif %}
     <span class="spacer"></span>
     {% if current_user %}
       <span class="muted">{{ current_user.name }}</span>

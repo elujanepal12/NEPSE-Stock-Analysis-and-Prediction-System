@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ company.symbol }} predictions{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('companies.company_detail', symbol=company.symbol) }}">&larr; {{ company.symbol }} chart</a></p>
+<h1>{{ company.symbol }} predictions</h1>
+
+{% if not has_rows %}
+  <div class="card">No stored predictions for this company. Predictions are generated for the 30 most liquid companies with a full price history.</div>
+{% else %}
+  <div class="card">
+    <strong>Based on data up to:</strong> {{ as_of }}.
+    These are model outputs from historical prices only. They are not guaranteed and are not financial advice.
+    Compare each model with the baselines on the <a href="{{ url_for('predictions.model_comparison') }}">model comparison page</a> before relying on any prediction.
+  </div>
+
+  <h2>Next session</h2>
+  <div class="card scroll">
+    <table>
+      <thead><tr><th>Model</th><th>Type</th><th>Predicted close</th><th>Expected return</th><th>Direction</th></tr></thead>
+      <tbody>
+      {% for p, m in next_session %}
+        <tr>
+          <td>{{ m.model_name }}</td>
+          <td><span class="tag">{{ m.model_type|replace("_", " ") }}</span></td>
+          <td>{{ "%.2f"|format(p.predicted_price) if p.predicted_price is not none else "-" }}</td>
+          <td>{{ "%.2f"|format(p.predicted_return * 100) ~ "%" if p.predicted_return is not none else "-" }}</td>
+          <td>{% if p.predicted_return is none %}-{% elif p.predicted_return > 0 %}up{% elif p.predicted_return < 0 %}down{% else %}no change{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% for h, items in trends %}
+    <h2>{{ h }}-session trend</h2>
+    <div class="card scroll">
+      <table>
+        <thead><tr><th>Model</th><th>Type</th><th>Predicted trend</th></tr></thead>
+        <tbody>
+        {% for p, m in items %}
+          <tr>
+            <td>{{ m.model_name }}</td>
+            <td><span class="tag">{{ m.model_type|replace("_", " ") }}</span></td>
+            <td>{{ p.predicted_trend or "-" }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endfor %}
+  <p class="muted">Horizons count trading sessions, not calendar days.</p>
+{% endif %}
+{% endblock %}
